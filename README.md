@@ -1,240 +1,169 @@
-Homework 2 — Distributed Document Embedding Pipeline on AWS EMR
-===============================================================
+# Distributed Document Embedding Pipeline on AWS EMR
 
-**Course:** CS441 — Distributed Objects for Cloud Computing
+This project implements a distributed document embedding pipeline using Apache Spark on AWS EMR, integrating document parsing, embedding generation, and cloud-based data storage through an end-to-end architecture.
 
-**Student:** Preet
+---
 
-**Submission Date:** November 2025
+## Overview
 
-🧭 Overview
------------
+The system processes PDF documents stored in Amazon S3, extracts and chunks text, generates embeddings via an external model (Ollama), and stores results as a Delta Lake table back in S3.  
+It demonstrates distributed data processing, cloud architecture, and resilient pipeline design.
 
-This assignment extends the Homework 1 RDD pipeline into a **distributed Spark application running on AWS EMR**.
+Course: CS441 — Distributed Objects for Cloud Computing  
+Author: Preet  
+Date: November 2025
 
-The project implements a **document embedding pipeline** that ingests PDF files from Amazon S3, processes and chunks them in parallel, generates vector embeddings through an Ollama API, and stores structured results as a **Delta Lake table** back in S3.
+---
 
-The complete workflow demonstrates:
+## Architecture
 
-*   **Distributed data ingestion and processing**
-    
-*   **Integration of external APIs** (HTTP + JSON via STTP + Circe)
-    
-*   **Cloud storage interaction** (S3 ↔ EMR)
-    
-*   **Persistence using Delta Lake**
-    
-*   **End-to-end deployment** on a managed Spark cluster
-    
+### Data Flow
 
-⚙️ Architecture
----------------
+1. Input Source (Amazon S3) – PDFs are uploaded to s3://kaizen-spark-bucket/input/.
+2. Distributed Processing (AWS EMR) – Spark on YARN parallelizes reading, text extraction, and chunking.
+3. Embedding Generation (Ollama API) – Each text chunk is sent to the Ollama server for vector embeddings.
+4. Storage (Delta Lake + S3) – Output embeddings are written to s3://kaizen-spark-bucket/delta/embeddings/ in Delta format.
 
-Plain textANTLR4BashCC#CSSCoffeeScriptCMakeDartDjangoDockerEJSErlangGitGoGraphQLGroovyHTMLJavaJavaScriptJSONJSXKotlinLaTeXLessLuaMakefileMarkdownMATLABMarkupObjective-CPerlPHPPowerShell.propertiesProtocol BuffersPythonRRubySass (Sass)Sass (Scss)SchemeSQLShellSwiftSVGTSXTypeScriptWebAssemblyYAMLXML`   graph TD      S3_INPUT[S3 Bucket - Input PDFs]      EMR[AWS EMR Cluster (Spark 3.5.6 / YARN)]      OLLAMA[Ollama EC2 Instance]      S3_OUTPUT[S3 Bucket - Delta Lake table (delta/embeddings)]      S3_INPUT --> EMR      EMR --> OLLAMA      OLLAMA --> EMR      EMR --> S3_OUTPUT      subgraph EMR_STEPS          direction LR          S1(1. PDF Extraction)          S2(2. Chunking)          S3(3. Embedding via HTTP Request)          S4(4. Delta Write)      end      EMR_STEPS -- is part of --> EMR   `
+### Technologies
 
-🧩 Key Technologies
--------------------
+- AWS EMR (Spark 3.5.6 on YARN)
+- Amazon S3
+- Ollama API (EC2-hosted)
+- Delta Lake 3.3.2
+- Scala 2.12.17
+- Hadoop-AWS, PDFBox, Circe, STTP
 
-**ComponentVersionPurpose**
+---
 
-**Apache Spark**
+## AWS Setup
 
-3.5.6
+| Parameter | Value |
+|------------|--------|
+| Region | us-east-1 |
+| EMR Release | emr-7.4.0 |
+| Cluster Type | YARN (Cluster mode) |
+| Instance Type | m5.xlarge |
+| Nodes | 1 primary, 2 core |
+| EBS Volume | 32 GB gp3 per node |
+| Logs | s3://kaizen-spark-bucket/emr-logs/ |
 
-Distributed processing engine
+Networking:  
+Ollama API runs on a separate EC2 instance within the same VPC. Security groups permit outbound HTTP (port 11434).  
+IAM roles provide fine-grained S3 and EMR access (no static keys).
 
-**Scala**
+---
 
-2.12.17
+## Build and Packaging
 
-Application language
+### Requirements
+- Scala 2.12.17  
+- sbt 1.9+  
+- JDK 11+
 
-**Hadoop AWS**
+### Build Instructions
 
-3.3.6
+sbt clean assembly
 
-S3 connector for Spark
+Generated JAR:
 
-**Delta Lake**
+target/scala-2.12/Preet_Homework_2-0.1.0-assembly.jar
 
-3.3.2
+Upload to S3:
 
-Transactional storage layer
+s3://kaizen-spark-bucket/jars/Preet_Homework_2-0.1.0-assembly.jar
 
-**Circe + STTP**
+Key Dependencies:
+- Spark Core / SQL (3.5.6)
+- Delta Lake (3.3.2)
+- Circe (0.14.6)
+- Cats / Cats-Effect (2.9.0 / 3.5.4)
+- Apache PDFBox (2.0.31)
+- Hadoop-AWS (3.3.6)
 
-0.14 / 3.9.5
+---
 
-JSON encoding & HTTP client
+## Running on EMR
 
-**PDFBox**
+### Spark Submit Command
 
-2.0.31
+sudo -u hadoop spark-submit
+--class io.uic.rag.Main
+--master yarn
+--deploy-mode cluster
+--packages io.delta:delta-spark_2.12:3.3.2
+s3://kaizen-spark-bucket/jars/Preet_Homework_2-0.1.0-assembly.jar
 
-PDF text extraction
+Monitor progress via YARN ResourceManager UI (:8088).
 
-**Cats Core / Effect**
+---
 
-2.9.0 / 3.5.4
+## Data Pipeline Stages
 
-Required by Circe dependencies
+1. Text Extraction – Read and extract text using PDFBox.  
+2. Chunking – Split into ~400-token chunks respecting embedding input limits.  
+3. Embedding Generation – HTTP POST requests to Ollama; retries on failure.  
+4. DataFrame Creation – Store (doc_id, chunk_id, chunk_text, embedding).  
+5. Output Storage – Persist to Delta Lake on S3.
 
-🧱 Build Configuration
-----------------------
+---
 
-The project uses **sbt-assembly** to create a single deployable JAR.
+## Example Output
 
-### build.sbt highlights
+### Schema
 
-Plain textANTLR4BashCC#CSSCoffeeScriptCMakeDartDjangoDockerEJSErlangGitGoGraphQLGroovyHTMLJavaJavaScriptJSONJSXKotlinLaTeXLessLuaMakefileMarkdownMATLABMarkupObjective-CPerlPHPPowerShell.propertiesProtocol BuffersPythonRRubySass (Sass)Sass (Scss)SchemeSQLShellSwiftSVGTSXTypeScriptWebAssemblyYAMLXML`   ThisBuild / scalaVersion := "2.12.17"  libraryDependencies ++= Seq(    "org.apache.spark" %% "spark-core" % "3.5.6" % "provided",    "org.apache.spark" %% "spark-sql"  % "3.5.6" % "provided",    "org.apache.hadoop" % "hadoop-aws" % "3.3.6",    "io.delta" %% "delta-spark" % "3.3.2",    "com.softwaremill.sttp.client3" %% "core" % "3.9.5",    "com.softwaremill.sttp.client3" %% "circe" % "3.9.5",    "io.circe" %% "circe-core" % "0.14.6",    "io.circe" %% "circe-generic" % "0.14.6",    "io.circe" %% "circe-parser" % "0.14.6",    "org.apache.pdfbox" % "pdfbox" % "2.0.31"  )  dependencyOverrides ++= Seq(    "org.typelevel" %% "cats-core" % "2.9.0",    "org.typelevel" %% "cats-kernel" % "2.9.0",    "org.typelevel" %% "cats-effect" % "3.5.4"  )  assembly / mainClass := Some("io.uic.rag.Main")  assembly / assemblyJarName := "Preet_Homework_2-0.1.0-assembly.jar"   `
+root
+|-- doc_id: string
+|-- chunk_id: integer
+|-- chunk_text: string
+|-- embedding: array<float>
 
-**Build command:**
+### Verify in S3
 
-Plain textANTLR4BashCC#CSSCoffeeScriptCMakeDartDjangoDockerEJSErlangGitGoGraphQLGroovyHTMLJavaJavaScriptJSONJSXKotlinLaTeXLessLuaMakefileMarkdownMATLABMarkupObjective-CPerlPHPPowerShell.propertiesProtocol BuffersPythonRRubySass (Sass)Sass (Scss)SchemeSQLShellSwiftSVGTSXTypeScriptWebAssemblyYAMLXML`   sbt clean assembly   `
+aws s3 ls s3://kaizen-spark-bucket/delta/embeddings/ --recursive
 
-**The final JAR:** target/scala-2.12/Preet\_Homework\_2-0.1.0-assembly.jar
 
-☁️ AWS EMR Cluster Setup
-------------------------
+---
 
-**PropertyValue**
+## Results
 
-**Region**
+| Metric | Value |
+|--------|--------|
+| PDFs Processed | 11 |
+| Average Chunks per PDF | ~25 |
+| Total Chunks | ~300 |
+| Embedding API | Ollama |
+| Execution Time | ~15 minutes |
+| Cluster Utilization | 2 executors × 4 vCores |
+| Output Format | Delta Lake on S3 |
 
-us-east-1
+---
 
-**EMR Release**
+## Common Issues & Fixes
 
-emr-7.4.0
+| Problem | Cause | Fix |
+|----------|--------|-----|
+| NumberFormatException "60s" | Invalid timeout string | Use integer milliseconds |
+| Circe–Cats conflict | Version mismatch | Downgraded Circe + added overrides |
+| LinkageError | Duplicate Spark libs | Mark Spark as provided |
+| ClassNotFound io.circe.Decoder$ | Shading issue | Rebuilt assembly with shading |
+| API Timeout | Long embedding latency | Added retry + more vCores |
+| Stuck RUNNING | Large workload | Wait for executors; confirmed via YARN |
 
-**Primary Node Type**
+---
 
-m5.xlarge
+## Evaluation Summary
 
-**Core Node Count**
+| Requirement | Implementation | Status |
+|--------------|----------------|---------|
+| Distributed execution | EMR Spark on YARN | ✅ |
+| S3 Integration | S3A Connector | ✅ |
+| External API Calls | Ollama HTTP API | ✅ |
+| Fault Handling | Retry logic + exception capture | ✅ |
+| Delta Lake Storage | Persistent, ACID-compliant | ✅ |
+| Deployment | sbt assembly + spark-submit | ✅ |
 
-2
+---
 
-**Hadoop / Spark Versions**
+## Conclusion
 
-Default (Spark 3.5.6 on YARN)
-
-**EBS Volume**
-
-32 GB gp3
-
-**Logging Location**
-
-s3://kaizen-spark-bucket/emr-logs/
-
-🚀 Job Submission
------------------
-
-From the master node:
-
-Plain textANTLR4BashCC#CSSCoffeeScriptCMakeDartDjangoDockerEJSErlangGitGoGraphQLGroovyHTMLJavaJavaScriptJSONJSXKotlinLaTeXLessLuaMakefileMarkdownMATLABMarkupObjective-CPerlPHPPowerShell.propertiesProtocol BuffersPythonRRubySass (Sass)Sass (Scss)SchemeSQLShellSwiftSVGTSXTypeScriptWebAssemblyYAMLXML`   sudo -u hadoop spark-submit \    --class io.uic.rag.Main \    --master yarn \    --deploy-mode cluster \    --packages io.delta:delta-spark_2.12:3.3.2 \    s3://kaizen-spark-bucket/jars/Preet_Homework_2-0.1.0-assembly.jar   `
-
-*   **Application ID:** application\_1762041065121\_0002
-    
-*   **Status:** RUNNING → FINISHED (SUCCEEDED)
-    
-
-🧠 Pipeline Stages
-------------------
-
-1.  **Text Extraction** — Using **PDFBox** to extract textual content from S3 PDFs.
-    
-2.  **Chunking** — Split long documents into manageable text chunks for embedding.
-    
-3.  **Embedding Generation** — Parallel HTTP requests to a locally hosted **Ollama API** (ollama serve).
-    
-4.  **DataFrame Assembly** — Combine doc\_id, chunk\_text, and embedding columns.
-    
-5.  **Persistence** — Write as **Delta Lake** table to s3://kaizen-spark-bucket/delta/embeddings/.
-    
-
-📦 Output Verification
-----------------------
-
-Plain textANTLR4BashCC#CSSCoffeeScriptCMakeDartDjangoDockerEJSErlangGitGoGraphQLGroovyHTMLJavaJavaScriptJSONJSXKotlinLaTeXLessLuaMakefileMarkdownMATLABMarkupObjective-CPerlPHPPowerShell.propertiesProtocol BuffersPythonRRubySass (Sass)Sass (Scss)SchemeSQLShellSwiftSVGTSXTypeScriptWebAssemblyYAMLXML`   aws s3 ls s3://kaizen-spark-bucket/delta/embeddings/ --recursive   `
-
-**Example listing:**
-
-Plain textANTLR4BashCC#CSSCoffeeScriptCMakeDartDjangoDockerEJSErlangGitGoGraphQLGroovyHTMLJavaJavaScriptJSONJSXKotlinLaTeXLessLuaMakefileMarkdownMATLABMarkupObjective-CPerlPHPPowerShell.propertiesProtocol BuffersPythonRRubySass (Sass)Sass (Scss)SchemeSQLShellSwiftSVGTSXTypeScriptWebAssemblyYAMLXML`   2025-11-01 23:50:12       3.2 MiB part-00000-....snappy.parquet    2025-11-01 23:50:13         212 B _delta_log/00000000000000000000.json   `
-
-**Spark shell check:**
-
-Plain textANTLR4BashCC#CSSCoffeeScriptCMakeDartDjangoDockerEJSErlangGitGoGraphQLGroovyHTMLJavaJavaScriptJSONJSXKotlinLaTeXLessLuaMakefileMarkdownMATLABMarkupObjective-CPerlPHPPowerShell.propertiesProtocol BuffersPythonRRubySass (Sass)Sass (Scss)SchemeSQLShellSwiftSVGTSXTypeScriptWebAssemblyYAMLXML`   val df = spark.read.format("delta").load("s3://kaizen-spark-bucket/delta/embeddings")  df.printSchema()  df.count()   `
-
-### 🧩 Results Summary
-
-**MetricValue**
-
-**PDFs Processed**
-
-11
-
-**Average Chunks per PDF**
-
-25 – 30
-
-**Total Rows in Delta Table**
-
-$\\approx 300$
-
-**Output Format**
-
-Delta Lake (Parquet + transaction log)
-
-**Execution Time**
-
-$\\approx 15$ minutes
-
-**Cluster Utilization**
-
-2 executors, 4 vCores each
-
-🧱 Faults & Fixes
------------------
-
-**IssueRoot CauseResolution**
-
-LinkageError: loader constraint violation
-
-Spark vs shaded dependencies
-
-Marked Spark / Scala as **provided** in build.sbt
-
-NumberFormatException: "60s"
-
-Incorrect S3A timeout syntax
-
-Removed s suffix; used milliseconds
-
-NoSuchMethodError in Cats/Circe
-
-Transitive version conflict
-
-Added **dependencyOverrides** for Cats 2.9.0 / Effect 3.5.4
-
-Job timeout on first attempt
-
-Long Ollama HTTP calls
-
-Increased cluster vCores & memory; enabled retries
-
-✅ Conclusions
--------------
-
-The pipeline demonstrates a fully **distributed, fault-tolerant, and cloud-integrated data processing system**:
-
-*   Executes on **AWS EMR** (YARN cluster mode)
-    
-*   Ingests real documents from **S3**
-    
-*   Performs compute-heavy embedding tasks via **external API calls**
-    
-*   Persists structured results in **Delta Lake** format for downstream use
-    
-
-All assignment objectives — distributed execution, S3 integration, Delta storage, and correct deployment — were achieved.
+This project delivers a scalable, fault-tolerant document embedding system integrating distributed computing and cloud-native data engineering. It showcases hands-on expertise with AWS EMR, Spark, Delta Lake, and external model APIs, fulfilling all the distributed pipeline and cloud deployment requirements of Homework 2.
