@@ -7,7 +7,7 @@
 **Semester:** Fall 2025  
 **University:** University of Illinois at Chicago  
 
-**GitHub:** [Preet0504/Preet_Homework_1](https://github.com/Preet0504/Preet_Homework_1)  
+**GitHub:** [Preet0504/Preet_Homework_1](https://github.com/Preet0504/Preet_Homework_2)  
 **Demo Video:** [Google Drive Folder](https://drive.google.com/drive/folders/1AAI1Mgv9biY2D5rULFKVEWxGKc--5muM?usp=sharing)
 
 This project transforms a standalone document processing script into a distributed, cloud-native Spark application running on AWS EMR.
