@@ -1,8 +1,14 @@
 # Distributed Document Embedding Pipeline on AWS EMR
 
-Course: CS441 — Distributed Objects for Cloud Computing  
-Author: Preet  
-Date: November 2025
+**Author:** Preet Patel  
+**Email:** ppate576@uic.edu  
+**UIN:** 652965824  
+**Course:** CS441 — *Engineering Distributed Objects for Cloud Computing*  
+**Semester:** Fall 2025  
+**University:** University of Illinois at Chicago  
+
+**GitHub:** [Preet0504/Preet_Homework_1](https://github.com/Preet0504/Preet_Homework_1)  
+**Demo Video:** [Google Drive Folder](https://drive.google.com/drive/folders/1AAI1Mgv9biY2D5rULFKVEWxGKc--5muM?usp=sharing)
 
 This project transforms a standalone document processing script into a distributed, cloud-native Spark application running on AWS EMR.
 The system ingests multiple PDF files from Amazon S3, extracts text, splits it into semantically coherent chunks, and generates embeddings using an external Ollama API hosted on a separate EC2 instance. The processed data is then written back to S3 as a Delta Lake table, enabling versioned, fault-tolerant, and query-efficient access for downstream analytics.
